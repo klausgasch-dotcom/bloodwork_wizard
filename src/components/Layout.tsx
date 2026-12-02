@@ -17,7 +17,7 @@ export default function Layout() {
       <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/90 backdrop-blur">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3">
           <NavLink to="/" className="mr-auto flex items-center gap-2 font-semibold text-brand-700 md:mr-0">
-            <span className="inline-block h-3 w-3 rounded-full bg-red-500" />
+            <img src="/favicon.svg" alt="" className="h-6 w-6" />
             Bloodwork Wizard
           </NavLink>
           <nav className="order-last -mx-1 flex w-full gap-1 overflow-x-auto text-sm md:order-none md:mx-0 md:w-auto md:flex-1">

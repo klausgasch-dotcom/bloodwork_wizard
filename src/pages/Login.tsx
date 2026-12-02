@@ -43,7 +43,7 @@ export default function Login() {
       <form onSubmit={submit} className="card w-full max-w-sm space-y-4">
         <div>
           <h1 className="flex items-center gap-2 text-xl font-semibold text-brand-700">
-            <span className="inline-block h-3 w-3 rounded-full bg-red-500" /> Bloodwork Wizard
+            <img src="/favicon.svg" alt="" className="h-6 w-6" /> Bloodwork Wizard
           </h1>
           <p className="mt-1 text-sm text-slate-500">Laborberichte einlesen, vergleichen und im Verlauf verfolgen.</p>
         </div>
