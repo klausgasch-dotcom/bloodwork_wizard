@@ -8,7 +8,7 @@ import { z } from "npm:zod@3.25.76";
 
 const MODEL = "claude-haiku-5-5";
 const DAILY_LIMIT = Number(Deno.env.get("EXTRACTION_DAILY_LIMIT") ?? "60");
-const MAX_IMAGES = 8;
+const MAX_IMAGES = 24;
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -88,12 +88,23 @@ Deno.serve(async (req) => {
     .join("\n");
 
   const system = `Du extrahierst Laborwerte aus deutschsprachigen Laborberichten.
-Gib jeden gemessenen Parameter genau einmal zurück, in der Reihenfolge des Berichts. Lasse Überschriften, Patientendaten, Kommentare und Methodenhinweise weg.
+Gib jeden gemessenen Parameter genau einmal zurück, in der Reihenfolge des Berichts. Lasse Überschriften, Patientendaten, Kommentare, Bewertungstexte und Methodenhinweise weg.
 Regeln:
+- Nur die Spalte "Ergebnis" des aktuellen Befunds verwenden. Spalten wie "Vorwert", "Vorwert vom" oder Werte mit eigenem Datum daneben sind ältere Messungen und werden ignoriert.
+- Methodenkürzel hinter dem Namen (z. B. FCM, IMP, PHO, RECH, ENZ, ISE, JAF, HPLC, ELPH, CMIA, CLIA) und Laborcodes (z. B. "3587.H1", "4138") gehören nicht zum Namen.
+- Herstellerangaben in Klammern (z. B. "(Abbott)", "(Diasorin)") weglassen; fachliche Zusätze wie "(homogen)", "(IFCC)", "(25-OH)" behalten.
+- Zeilen, die nur "absolut" heißen, gehören zum Parameter darüber: Name "<Parameter> absolut" (z. B. "α1-Globulin absolut").
+- Handschriftliche Notizen, Häkchen und Markierungen ignorieren.
+- Zeilen ohne Ergebnis (z. B. "Material fehlt") weglassen.
+- Die Bilder können überlappende Ausschnitte derselben Seite sein: doppelt sichtbare Zeilen nur einmal ausgeben.
+- Manche Labore drucken auffällige Zeilen sehr hell; auch schwach sichtbare Zeilen sorgfältig lesen. Ein "+" oder "↑" vor dem Ergebnis bedeutet erhöht (flag H), "-" oder "↓" erniedrigt (flag L).
+- report_date ist das Entnahmedatum. Enthält der Upload mehrere Befunde mit unterschiedlichen Entnahmedaten, nimm das häufigste und erwähne die Abweichung in warnings.
 - Dezimalkomma in Dezimalpunkt umwandeln. Tausenderpunkte entfernen.
 - Wenn ein Parameter relativ (%) UND absolut angegeben ist, gib beide als getrennte Einträge zurück.
 - Ordne jedem Parameter den passenden Code aus dem Katalog zu. Bei relativen Werten (%) die *_P-Codes, bei absoluten Zellzahlen die *_A-Codes verwenden. Wenn nichts passt: code = null.
 - Referenzbereiche: "4,0 - 10,0" -> ref_low 4.0, ref_high 10.0; "< 5" -> ref_high 5, ref_low null; "> 40" -> ref_low 40.
+- Mehrere oder bedingte Referenzbereiche (z. B. tageszeitabhängig, Raucher/Nichtraucher): ref_low/ref_high nur setzen, wenn eindeutig; sonst nur ref_text.
+- Einheiten exakt wie gedruckt übernehmen (z. B. "/µl", "/nl", "mmol/molHb"); nicht umrechnen.
 - Ergebnisse wie "<0,5" -> value 0.5, comparator "<".
 - Erfinde keine Werte. Wenn OCR-Text und Bild sich widersprechen, gilt das Bild.
 - Personenbezogene Daten (Name, Geburtsdatum, Adresse) niemals ausgeben.

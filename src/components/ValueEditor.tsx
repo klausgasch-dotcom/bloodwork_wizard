@@ -57,6 +57,9 @@ export default function ValueEditor({ rows, setRows, catalog }: {
               const a = r.analyte_code ? byCode.get(r.analyte_code) : undefined
               const unitOk = !a || isUnitCompatible(a, r.unit)
               const st = r.value != null ? statusOf(r.value, r.ref_low, r.ref_high) : 'unknown'
+              const implausible = r.value != null && (
+                (r.ref_high != null && r.ref_high > 0 && r.value > r.ref_high * 5) ||
+                (r.ref_low != null && r.ref_low > 0 && r.value < r.ref_low / 5))
               const canon = a && unitOk && r.unit && a.unit !== r.unit ? toCanonical(a, r.value, r.unit) : null
               return (
                 <tr key={r.key} className={`border-b border-slate-100 ${!r.analyte_code ? 'bg-amber-50/50' : ''}`}>
@@ -71,6 +74,7 @@ export default function ValueEditor({ rows, setRows, catalog }: {
                   <td className="py-1.5 pr-2 text-right">
                     <ResultInput key={`${r.key}-${formatResult(r)}`} row={r} onChange={(p) => update(r.key, p)} />
                     {canon != null && <div className="text-xs text-slate-400">= {fmt(canon, a!.decimals + 1)} {a!.unit}</div>}
+                    {implausible && <div className="text-xs font-medium text-red-600" title="Weit außerhalb des Referenzbereichs – Komma vergessen oder Einheit falsch?">prüfen!</div>}
                   </td>
                   <td className="py-1.5 pr-2">
                     <input className="input-sm w-24" value={r.unit ?? ''} onChange={(e) => update(r.key, { unit: e.target.value || null })} />

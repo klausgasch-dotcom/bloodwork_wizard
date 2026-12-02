@@ -6,7 +6,7 @@ import { useLabData } from '../lib/data'
 import { extractText, type OcrResult } from '../lib/ocr'
 import { extractWithAi } from '../lib/extract'
 import { matchAnalyte } from '../lib/catalog'
-import { parseOcrText } from '../lib/ocrParse'
+import { parseOcrText, plausibleUnit } from '../lib/ocrParse'
 import { emptyRow, newKey, saveReport, type EditableRow, type ReportMeta } from '../lib/reports'
 
 type AiMode = 'images' | 'text' | 'off'
@@ -35,12 +35,16 @@ export default function NewReport() {
   }
 
   function rowsFromOcr(text: string): EditableRow[] {
-    return parseOcrText(text).map((v, i) => ({
-      key: newKey(),
-      analyte_code: matchAnalyte(v.name, v.unit, null, catalog, aliases),
-      raw_name: v.name, value: v.value, value_text: null, comparator: v.comparator, unit: v.unit,
-      value_canonical: null, ref_low: v.ref_low, ref_high: v.ref_high, ref_text: v.ref_text, flag: v.flag, sort_order: i,
-    }))
+    return parseOcrText(text)
+      .map((v) => ({ v, code: matchAnalyte(v.name, v.unit, null, catalog, aliases) }))
+      // drop header/address noise: keep catalog matches, or lines that look like a lab row
+      .filter(({ v, code }) => code || (plausibleUnit(v.unit) && (v.ref_low != null || v.ref_high != null)))
+      .map(({ v, code }, i) => ({
+        key: newKey(),
+        analyte_code: code,
+        raw_name: v.name, value: v.value, value_text: null, comparator: v.comparator, unit: v.unit,
+        value_canonical: null, ref_low: v.ref_low, ref_high: v.ref_high, ref_text: v.ref_text, flag: v.flag, sort_order: i,
+      }))
   }
 
   async function run() {
@@ -176,6 +180,7 @@ export default function NewReport() {
             {ocr && (
               <p className="mt-3 text-xs text-slate-500">
                 Texterkennung: {ocr.method === 'pdf-text' ? 'PDF-Textebene' : `Tesseract, Konfidenz ${Math.round(ocr.confidence)} %`} · {rows.filter((r) => r.raw_name).length} Werte erkannt
+                {ocr.skippedBlankPages > 0 && ` · ${ocr.skippedBlankPages} leere Seite(n) übersprungen`}
               </p>
             )}
             {warnings.length > 0 && (
@@ -191,7 +196,7 @@ export default function NewReport() {
             <details className="card">
               <summary className="cursor-pointer text-sm font-medium text-slate-600">Original &amp; erkannter Text anzeigen</summary>
               <div className="mt-3 grid gap-4 lg:grid-cols-2">
-                <div className="space-y-2">{ocr.images.map((img, i) => <img key={i} src={img.preview} className="w-full rounded border" alt={`Seite ${i + 1}`} />)}</div>
+                <div className="space-y-2">{ocr.previews.map((src, i) => <img key={i} src={src} className="w-full rounded border" alt={`Seite ${i + 1}`} />)}</div>
                 <pre className="max-h-[80vh] overflow-auto whitespace-pre-wrap rounded bg-slate-50 p-3 text-xs">{ocr.text}</pre>
               </div>
             </details>

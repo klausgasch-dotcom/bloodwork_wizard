@@ -70,11 +70,28 @@ export function matchAnalyte(
     if (a && isUnitCompatible(a, unit)) return a.code
   }
 
-  const candidates = catalog.filter(
-    (a) => normalizeName(a.name) === name || a.code.toLowerCase() === name || a.synonyms.some((s) => normalizeName(s) === name),
-  )
-  const compatible = candidates.filter((a) => isUnitCompatible(a, unit))
-  if (compatible.length > 0) return compatible[0].code
+  // try the name as printed, then without parenthetical additions like "(Abbott)" or "(homogen)"
+  const variants = [...new Set([name, normalizeName(rawName.replace(/\([^)]*\)/g, ' '))])].filter(Boolean)
+  for (const n of variants) {
+    const candidates = catalog.filter(
+      (a) => normalizeName(a.name) === n || a.code.toLowerCase() === n || a.synonyms.some((s) => normalizeName(s) === n),
+    )
+    const compatible = candidates.filter((a) => isUnitCompatible(a, unit))
+    if (compatible.length > 0) return compatible[0].code
+  }
+  // tolerate small OCR misspellings ("Härnatokrit") on longer names
+  if (name.length >= 6) {
+    const maxDist = name.length > 9 ? 2 : 1
+    let best: { code: string; d: number } | null = null
+    for (const a of catalog) {
+      if (!isUnitCompatible(a, unit)) continue
+      for (const syn of [a.name, ...a.synonyms]) {
+        const d = levenshtein(name, normalizeName(syn), maxDist)
+        if (d <= maxDist && (!best || d < best.d)) best = { code: a.code, d }
+      }
+    }
+    if (best) return best.code
+  }
   return null
 }
 
@@ -91,4 +108,21 @@ export function ageAt(birthDate: string | null, date: string): number | null {
   const m = d.getMonth() - b.getMonth()
   if (m < 0 || (m === 0 && d.getDate() < b.getDate())) age--
   return age
+}
+
+/** Levenshtein distance with early exit once every cell exceeds `max`. */
+export function levenshtein(a: string, b: string, max = Infinity): number {
+  if (Math.abs(a.length - b.length) > max) return max + 1
+  let prev = Array.from({ length: b.length + 1 }, (_, i) => i)
+  for (let i = 1; i <= a.length; i++) {
+    const cur = [i]
+    let rowMin = i
+    for (let j = 1; j <= b.length; j++) {
+      cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1))
+      rowMin = Math.min(rowMin, cur[j])
+    }
+    if (rowMin > max) return max + 1
+    prev = cur
+  }
+  return prev[b.length]
 }
