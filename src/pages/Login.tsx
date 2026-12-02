@@ -19,7 +19,13 @@ export default function Login() {
       } else if (mode === 'signup') {
         const { data, error } = await supabase.auth.signUp({ email, password, options: { emailRedirectTo: window.location.origin } })
         if (error) throw error
-        if (!data.session) setMsg({ type: 'info', text: 'Bitte bestätigen Sie Ihre E-Mail-Adresse über den Link in der Mail.' })
+        // Supabase answers a sign-up for an existing address with a user without identities and sends no mail
+        if (data.user && data.user.identities?.length === 0) {
+          setMode('login')
+          setMsg({ type: 'info', text: 'Für diese E-Mail-Adresse gibt es bereits ein Konto (z. B. aus einer anderen App mit demselben Login). Bitte melden Sie sich mit dem bestehenden Passwort an oder nutzen Sie „Passwort vergessen?“.' })
+        } else if (!data.session) {
+          setMsg({ type: 'info', text: 'Bitte bestätigen Sie Ihre E-Mail-Adresse über den Link in der Mail. Prüfen Sie auch den Spam-Ordner.' })
+        }
       } else {
         const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: window.location.origin + '/profil' })
         if (error) throw error
