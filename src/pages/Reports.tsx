@@ -38,6 +38,7 @@ export default function Reports() {
                   <div className="text-lg font-semibold">{formatDate(r.report_date)}</div>
                   <div className="text-sm text-slate-600">{r.title || 'Laborbericht'}</div>
                   {r.lab_name && <div className="text-xs text-slate-400">{r.lab_name}</div>}
+                  {r.extraction_method === 'vorwert' && <div className="text-xs text-slate-400">aus Vorwert-Spalten übernommen</div>}
                 </div>
                 <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600">{vs.length} Werte</span>
               </div>

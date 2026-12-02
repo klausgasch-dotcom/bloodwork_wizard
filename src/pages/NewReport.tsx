@@ -7,7 +7,8 @@ import { extractText, type OcrResult } from '../lib/ocr'
 import { extractWithAi } from '../lib/extract'
 import { matchAnalyte } from '../lib/catalog'
 import { parseOcrText, plausibleUnit } from '../lib/ocrParse'
-import { emptyRow, newKey, saveReport, type EditableRow, type ReportMeta } from '../lib/reports'
+import { emptyRow, importPrevious, newKey, previousSummary, saveReport, type EditableRow, type ReportMeta } from '../lib/reports'
+import { formatDate } from './Reports'
 
 type AiMode = 'images' | 'text' | 'off'
 
@@ -26,6 +27,7 @@ export default function NewReport() {
     report_date: new Date().toISOString().slice(0, 10), lab_name: '', title: '', notes: '', extraction_method: null,
   })
   const [saving, setSaving] = useState(false)
+  const [takePrevious, setTakePrevious] = useState(true)
   const [dragOver, setDragOver] = useState(false)
 
   const addFiles = (list: FileList | null) => {
@@ -72,6 +74,7 @@ export default function NewReport() {
           analyte_code: matchAnalyte(v.name, v.unit, v.code, catalog, aliases),
           raw_name: v.name, value: v.value, value_text: v.value_text, comparator: v.comparator, unit: v.unit,
           value_canonical: null, ref_low: v.ref_low, ref_high: v.ref_high, ref_text: v.ref_text, flag: v.flag, sort_order: i,
+          previous: v.previous ?? [],
         })),
       )
       setWarnings(ex.warnings ?? [])
@@ -109,6 +112,10 @@ export default function NewReport() {
     setError(null)
     try {
       const id = await saveReport(meta, rows, byCode)
+      if (takePrevious) {
+        const source = `Befund vom ${formatDate(meta.report_date)}${meta.lab_name ? ` (${meta.lab_name})` : ''}`
+        await importPrevious(rows, meta.report_date, source, byCode)
+      }
       await reload()
       navigate(`/bericht/${id}`)
     } catch (e) {
@@ -191,6 +198,19 @@ export default function NewReport() {
             <h2 className="mb-1 font-semibold">Werte prüfen</h2>
             <p className="mb-3 text-sm text-slate-500">Bitte mit dem Original abgleichen und korrigieren. Erst beim Speichern wird etwas abgelegt.</p>
             <ValueEditor rows={rows} setRows={setRows} catalog={catalog} />
+            {(() => {
+              const prev = previousSummary(rows, meta.report_date)
+              if (!prev.count) return null
+              return (
+                <label className="mt-4 flex items-start gap-2 rounded-lg bg-slate-50 p-3 text-sm">
+                  <input type="checkbox" className="mt-0.5" checked={takePrevious} onChange={(e) => setTakePrevious(e.target.checked)} />
+                  <span>
+                    <b>{prev.count} Vorwerte</b> von {prev.dates.length} früheren Terminen ({prev.dates.map(formatDate).join(', ')}) als historische Messpunkte übernehmen.
+                    <span className="block text-xs text-slate-500">Werte, die für diesen Tag schon in einem Bericht stehen, werden nicht doppelt angelegt. Ein später eingelesener Originalbericht ersetzt sie.</span>
+                  </span>
+                </label>
+              )
+            })()}
           </div>
           {ocr && (
             <details className="card">

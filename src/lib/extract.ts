@@ -13,6 +13,14 @@ export interface ExtractedValue {
   ref_high: number | null
   ref_text: string | null
   flag: string | null
+  previous?: PreviousValue[]
+}
+
+export interface PreviousValue {
+  date: string | null
+  value: number | null
+  comparator: Comparator | null
+  value_text: string | null
 }
 
 export interface Extraction {

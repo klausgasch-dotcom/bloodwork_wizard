@@ -27,6 +27,12 @@ const LabValue = z.object({
   ref_high: z.number().nullable().describe("Upper bound of the printed reference range"),
   ref_text: z.string().nullable().describe("Reference range as printed, e.g. '4.0 - 10.0' or '< 5'"),
   flag: z.enum(["H", "L", "HH", "LL", "A"]).nullable().describe("Abnormal flag printed or implied by markers like '+', '-', '*', 'H', 'L', arrows"),
+  previous: z.array(z.object({
+    date: z.string().nullable().describe("Date of the previous measurement as YYYY-MM-DD, null if unreadable"),
+    value: z.number().nullable(),
+    comparator: z.enum(["<", ">", "<=", ">="]).nullable(),
+    value_text: z.string().nullable(),
+  })).describe("Previous values printed next to the result (column 'Vorwert' / 'Vorwert vom'); empty if none"),
 });
 
 const Extraction = z.object({
@@ -90,7 +96,7 @@ Deno.serve(async (req) => {
   const system = `Du extrahierst Laborwerte aus deutschsprachigen Laborberichten.
 Gib jeden gemessenen Parameter genau einmal zurück, in der Reihenfolge des Berichts. Lasse Überschriften, Patientendaten, Kommentare, Bewertungstexte und Methodenhinweise weg.
 Regeln:
-- Nur die Spalte "Ergebnis" des aktuellen Befunds verwenden. Spalten wie "Vorwert", "Vorwert vom" oder Werte mit eigenem Datum daneben sind ältere Messungen und werden ignoriert.
+- value ist immer das aktuelle Ergebnis (Spalte "Ergebnis"). Spalten wie "Vorwert" / "Vorwert vom" enthalten ältere Messungen mit eigenem Datum: diese gehören in previous des jeweiligen Parameters (es können mehrere sein), niemals in value und nie als eigener Eintrag. Datum unlesbar -> date null. Vorwerte haben dieselbe Einheit wie das aktuelle Ergebnis.
 - Methodenkürzel hinter dem Namen (z. B. FCM, IMP, PHO, RECH, ENZ, ISE, JAF, HPLC, ELPH, CMIA, CLIA) und Laborcodes (z. B. "3587.H1", "4138") gehören nicht zum Namen.
 - Herstellerangaben in Klammern (z. B. "(Abbott)", "(Diasorin)") weglassen; fachliche Zusätze wie "(homogen)", "(IFCC)", "(25-OH)" behalten.
 - Zeilen, die nur "absolut" heißen, gehören zum Parameter darüber: Name "<Parameter> absolut" (z. B. "α1-Globulin absolut").

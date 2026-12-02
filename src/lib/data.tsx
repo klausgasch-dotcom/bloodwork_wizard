@@ -101,12 +101,21 @@ function buildSeries(catalog: Analyte[], profile: Profile | null, reports: LabRe
     series.set(code, list)
   }
 
+  // analytes measured in a real report on a given date; "Vorwert" reports must not duplicate them
+  const realOnDate = new Set<string>()
   for (const r of reports) {
+    if (r.extraction_method === 'vorwert') continue
+    for (const v of byReport.get(r.id) ?? []) if (v.analyte_code) realOnDate.add(`${r.report_date}|${v.analyte_code}`)
+  }
+
+  for (const r of reports) {
+    const isPrev = r.extraction_method === 'vorwert'
     const rv: ReportValues = {}
     for (const v of byReport.get(r.id) ?? []) {
       if (!v.analyte_code || v.value_canonical == null) continue
       const a = byCode.get(v.analyte_code)
       if (!a || rv[a.code] != null) continue // one value per analyte and report
+      if (isPrev && realOnDate.has(`${r.report_date}|${a.code}`)) continue
       let [lo, hi] = rangeToCanonical(a, v.unit, v.ref_low, v.ref_high)
       if (lo == null && hi == null) [lo, hi] = defaultRange(a, profile)
       rv[a.code] = v.value_canonical

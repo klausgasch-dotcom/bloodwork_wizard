@@ -74,6 +74,11 @@ export default function ValueEditor({ rows, setRows, catalog }: {
                   <td className="py-1.5 pr-2 text-right">
                     <ResultInput key={`${r.key}-${formatResult(r)}`} row={r} onChange={(p) => update(r.key, p)} />
                     {canon != null && <div className="text-xs text-slate-400">= {fmt(canon, a!.decimals + 1)} {a!.unit}</div>}
+                    {!!r.previous?.length && (
+                      <div className="text-xs text-slate-400" title="Vorwerte laut Bericht">
+                        {r.previous.map((p) => `${p.comparator ?? ''}${p.value != null ? String(p.value).replace('.', ',') : p.value_text ?? ''}${p.date ? ` (${p.date.slice(8, 10)}.${p.date.slice(5, 7)}.${p.date.slice(2, 4)})` : ''}`).join(', ')}
+                      </div>
+                    )}
                     {implausible && <div className="text-xs font-medium text-red-600" title="Weit außerhalb des Referenzbereichs – Komma vergessen oder Einheit falsch?">prüfen!</div>}
                   </td>
                   <td className="py-1.5 pr-2">
