@@ -12,6 +12,8 @@ import { formatDate } from './Reports'
 
 type AiMode = 'images' | 'text' | 'off'
 
+const cleanUnit = (u: string | null) => (u && !/^\s*[-–—]?\s*$/.test(u) ? u.trim() : null)
+
 export default function NewReport() {
   const { catalog, byCode, aliases, reload } = useLabData()
   const navigate = useNavigate()
@@ -71,8 +73,8 @@ export default function NewReport() {
       setRows(
         ex.values.map((v, i) => ({
           key: newKey(),
-          analyte_code: matchAnalyte(v.name, v.unit, v.code, catalog, aliases),
-          raw_name: v.name, value: v.value, value_text: v.value_text, comparator: v.comparator, unit: v.unit,
+          analyte_code: matchAnalyte(v.name, cleanUnit(v.unit), v.code, catalog, aliases),
+          raw_name: v.name, value: v.value, value_text: v.value_text, comparator: v.comparator, unit: cleanUnit(v.unit),
           value_canonical: null, ref_low: v.ref_low, ref_high: v.ref_high, ref_text: v.ref_text, flag: v.flag, sort_order: i,
           previous: v.previous ?? [],
         })),

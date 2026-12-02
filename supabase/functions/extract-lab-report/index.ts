@@ -4,7 +4,7 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import Anthropic from "npm:@anthropic-ai/sdk@1.16.0";
 import { zodOutputFormat } from "npm:@anthropic-ai/sdk@1.16.0/helpers/zod";
-import { z } from "npm:zod@3.25.76";
+import { z } from "npm:zod@4.1.12";
 
 const MODEL = "claude-haiku-5-5";
 const DAILY_LIMIT = Number(Deno.env.get("EXTRACTION_DAILY_LIMIT") ?? "60");

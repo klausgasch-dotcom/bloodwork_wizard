@@ -2,7 +2,7 @@ import type { Analyte, UnitFactor } from './types'
 
 /** Normalize unit spellings so that e.g. "x10^9/L", "10E9/l" and "G/l" compare equal where intended. */
 export function normalizeUnit(u: string | null | undefined): string {
-  if (!u) return ''
+  if (!u || /^\s*[-–—]?\s*$/.test(u)) return ''
   return u
     .toLowerCase()
     .trim()
