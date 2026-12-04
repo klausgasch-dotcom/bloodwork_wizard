@@ -12,12 +12,6 @@ import type { SeriesDef, SeriesPoint } from '../lib/types'
 import { formatDate } from './Reports'
 
 type Mode = 'single' | 'ref' | 'change'
-const RANGES = [
-  { key: 'all', label: 'Alles', years: 0 },
-  { key: '5', label: '5 J.', years: 5 },
-  { key: '3', label: '3 J.', years: 3 },
-  { key: '1', label: '1 J.', years: 1 },
-]
 const DAY = 86400000
 
 const t = (d: string) => new Date(d + 'T00:00:00').getTime()
@@ -35,18 +29,13 @@ export default function Trends() {
   const { seriesDefs, series } = useLabData()
   const [params, setParams] = useSearchParams()
   const [mode, setMode] = useState<Mode>('single')
-  const [range, setRange] = useState('all')
   const selected = (params.get('c') ?? '').split(',').filter((c) => series.has(c))
   const setSelected = (codes: string[]) => setParams(codes.length ? { c: codes.join(',') } : {}, { replace: true })
   const counts = useMemo(() => new Map([...series].map(([k, v]) => [k, v.length])), [series])
 
-  const cutoff = useMemo(() => {
-    const years = RANGES.find((r) => r.key === range)!.years
-    return years ? Date.now() - years * 365.25 * DAY : -Infinity
-  }, [range])
-
   const defs = selected.map((c) => seriesDefs.find((d) => d.code === c)!).filter(Boolean)
-  const pts = (code: string) => (series.get(code) ?? []).filter((p) => t(p.date) >= cutoff)
+  // time range comes from the global year filter in the header
+  const pts = (code: string) => series.get(code) ?? []
 
   if (!seriesDefs.length) {
     return <div className="card">Noch keine Werte vorhanden. <Link to="/neu" className="text-brand-600">Bericht einlesen</Link></div>
@@ -64,11 +53,6 @@ export default function Trends() {
           <div className="flex rounded-lg border border-slate-300 bg-white p-0.5 text-sm">
             {([['single', 'Einzeln'], ['ref', 'Gemeinsam: Referenz-%'], ['change', 'Gemeinsam: Änderung']] as const).map(([k, l]) => (
               <button key={k} onClick={() => setMode(k)} className={`rounded-md px-3 py-1 ${mode === k ? 'bg-brand-600 text-white' : 'text-slate-600'}`}>{l}</button>
-            ))}
-          </div>
-          <div className="flex rounded-lg border border-slate-300 bg-white p-0.5 text-sm">
-            {RANGES.map((r) => (
-              <button key={r.key} onClick={() => setRange(r.key)} className={`rounded-md px-2.5 py-1 ${range === r.key ? 'bg-slate-800 text-white' : 'text-slate-600'}`}>{r.label}</button>
             ))}
           </div>
         </div>

@@ -5,7 +5,7 @@ import { fmt } from '../lib/units'
 import { formatDate } from './Reports'
 
 export default function Overview() {
-  const { reports, seriesDefs, series } = useLabData()
+  const { reports, seriesDefs, series, allReports, setYears } = useLabData()
   const [category, setCategory] = useState('')
   const [onlyAbnormal, setOnlyAbnormal] = useState(false)
   const [q, setQ] = useState('')
@@ -21,6 +21,9 @@ export default function Overview() {
     return true
   })
 
+  if (!reports.length && allReports.length) {
+    return <div className="card">Keine Berichte in den gewählten Jahren. <button className="text-brand-600" onClick={() => setYears([])}>Alle Jahre anzeigen</button></div>
+  }
   if (!reports.length) return <div className="card">Noch keine Berichte. <Link to="/neu" className="text-brand-600">Bericht einlesen</Link></div>
 
   return (

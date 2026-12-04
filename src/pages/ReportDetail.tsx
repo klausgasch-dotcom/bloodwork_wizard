@@ -13,8 +13,8 @@ import { formatDate } from './Reports'
 export default function ReportDetail() {
   const { id } = useParams()
   const navigate = useNavigate()
-  const { reports, values, catalog, byCode, series, reload } = useLabData()
-  const report = reports.find((r) => r.id === id)
+  const { allReports, allValues: values, catalog, byCode, series, reload } = useLabData()
+  const report = allReports.find((r) => r.id === id)
   const vs = useMemo(() => values.filter((v) => v.report_id === id), [values, id])
   const [editing, setEditing] = useState(false)
   const [rows, setRows] = useState<EditableRow[]>([])

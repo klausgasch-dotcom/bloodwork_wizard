@@ -12,8 +12,16 @@ export interface LabData {
   byCode: Map<string, Analyte>
   aliases: Alias[]
   profile: Profile | null
+  /** reports/values within the selected years (all if no year is selected) */
   reports: LabReport[]
   values: (LabValue & { report_id: string })[]
+  /** unfiltered, e.g. for opening a report directly */
+  allReports: LabReport[]
+  allValues: (LabValue & { report_id: string })[]
+  availableYears: number[]
+  /** selected report years; empty = all */
+  years: number[]
+  setYears: (years: number[]) => void
   /** time series per code (catalog + derived), sorted by date */
   series: Map<string, SeriesPoint[]>
   /** all series that have at least one point */
@@ -25,8 +33,25 @@ const Ctx = createContext<LabData | null>(null)
 
 const numOrNull = (v: unknown) => (v == null ? null : Number(v))
 
+const YEARS_KEY = 'bw.years'
+function readYears(): number[] {
+  try {
+    const v = JSON.parse(localStorage.getItem(YEARS_KEY) ?? '[]')
+    return Array.isArray(v) ? v.filter((x) => Number.isInteger(x)) : []
+  } catch { return [] }
+}
+
 export function LabDataProvider({ children }: { children: ReactNode }) {
-  const [state, setState] = useState<Omit<LabData, 'reload' | 'series' | 'seriesDefs' | 'byCode'>>({
+  const [years, setYearsState] = useState<number[]>(readYears)
+  const setYears = useCallback((y: number[]) => {
+    const sorted = [...new Set(y)].sort((a, b) => a - b)
+    setYearsState(sorted)
+    try { localStorage.setItem(YEARS_KEY, JSON.stringify(sorted)) } catch { /* storage unavailable */ }
+  }, [])
+  const [state, setState] = useState<{
+    loading: boolean; error: string | null; catalog: Analyte[]; aliases: Alias[]; profile: Profile | null
+    reports: LabReport[]; values: (LabValue & { report_id: string })[]
+  }>({
     loading: true, error: null, catalog: [], aliases: [], profile: null, reports: [], values: [],
   })
 
@@ -61,9 +86,29 @@ export function LabDataProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => { void reload() }, [reload])
 
-  const derivedState = useMemo(() => buildSeries(state.catalog, state.profile, state.reports, state.values), [state])
+  const availableYears = useMemo(
+    () => [...new Set(state.reports.map((r) => Number(r.report_date.slice(0, 4))))].sort((a, b) => b - a),
+    [state.reports],
+  )
+  // ignore selected years that no longer exist (e.g. after deleting reports)
+  const activeYears = useMemo(() => years.filter((y) => availableYears.includes(y)), [years, availableYears])
+  const filtered = useMemo(() => {
+    if (!activeYears.length) return { reports: state.reports, values: state.values }
+    const reports = state.reports.filter((r) => activeYears.includes(Number(r.report_date.slice(0, 4))))
+    const ids = new Set(reports.map((r) => r.id))
+    return { reports, values: state.values.filter((v) => ids.has(v.report_id)) }
+  }, [state.reports, state.values, activeYears])
 
-  const value: LabData = { ...state, ...derivedState, reload }
+  const derivedState = useMemo(
+    () => buildSeries(state.catalog, state.profile, filtered.reports, filtered.values),
+    [state.catalog, state.profile, filtered],
+  )
+
+  const value: LabData = {
+    ...state, ...filtered, ...derivedState, reload,
+    allReports: state.reports, allValues: state.values,
+    availableYears, years: activeYears, setYears,
+  }
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
 }
 

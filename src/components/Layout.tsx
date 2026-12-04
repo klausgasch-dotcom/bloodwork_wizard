@@ -1,6 +1,7 @@
 import { NavLink, Outlet } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useLabData } from '../lib/data'
+import YearFilter from './YearFilter'
 
 const links = [
   { to: '/', label: 'Berichte', end: true },
@@ -34,6 +35,7 @@ export default function Layout() {
               </NavLink>
             ))}
           </nav>
+          {!loading && <YearFilter />}
           <NavLink to="/neu" className="btn-primary">+ Bericht einlesen</NavLink>
           <button className="text-sm text-slate-500 hover:text-slate-800" onClick={() => supabase.auth.signOut()}>
             Abmelden

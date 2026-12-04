@@ -7,8 +7,17 @@ export function formatDate(d: string) {
 }
 
 export default function Reports() {
-  const { reports, values } = useLabData()
+  const { reports, values, allReports, setYears } = useLabData()
   const sorted = [...reports].sort((a, b) => b.report_date.localeCompare(a.report_date))
+
+  if (!reports.length && allReports.length) {
+    return (
+      <div className="card mx-auto max-w-xl py-10 text-center">
+        <p className="text-slate-600">Keine Berichte in den gewählten Jahren.</p>
+        <button className="btn-secondary mt-4" onClick={() => setYears([])}>Alle Jahre anzeigen</button>
+      </div>
+    )
+  }
 
   if (!reports.length) {
     return (
