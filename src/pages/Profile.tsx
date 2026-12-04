@@ -2,9 +2,10 @@ import { useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { useLabData } from '../lib/data'
 import { useAuth } from '../lib/auth'
+import AccessAdmin from '../components/AccessAdmin'
 
 export default function ProfilePage() {
-  const { profile, reload, aliases, byCode } = useLabData()
+  const { profile, reload, aliases, byCode, membership } = useLabData()
   const { session } = useAuth()
   const [form, setForm] = useState({
     display_name: profile?.display_name ?? '', sex: profile?.sex ?? '', birth_date: profile?.birth_date ?? '',
@@ -72,6 +73,7 @@ export default function ProfilePage() {
           ))}
         </ul>
       </div>
+      {membership.isAdmin && <AccessAdmin />}
     </div>
   )
 }

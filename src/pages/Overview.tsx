@@ -30,6 +30,7 @@ export default function Overview() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-end gap-3">
         <h1 className="mr-auto text-2xl font-semibold">Übersicht</h1>
+        <Link to="/export" className="btn-secondary">Arzt-Export</Link>
         <input className="input w-48" placeholder="Suchen…" value={q} onChange={(e) => setQ(e.target.value)} />
         <select className="input w-56" value={category} onChange={(e) => setCategory(e.target.value)}>
           <option value="">Alle Gruppen</option>

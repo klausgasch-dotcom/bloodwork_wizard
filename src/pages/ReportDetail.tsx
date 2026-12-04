@@ -8,6 +8,9 @@ import { DERIVED } from '../lib/derived'
 import ValueEditor from '../components/ValueEditor'
 import ReportMetaForm from '../components/ReportMetaForm'
 import Sparkline from '../components/Sparkline'
+import ReportSummary from '../components/ReportSummary'
+import OriginalFiles from '../components/OriginalFiles'
+import { deleteOriginals } from '../lib/files'
 import { formatDate } from './Reports'
 
 export default function ReportDetail() {
@@ -22,7 +25,7 @@ export default function ReportDetail() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  if (!report) return <div className="card">Bericht nicht gefunden. <Link className="text-brand-600" to="/">Zurück</Link></div>
+  if (!report) return <div className="card">Bericht nicht gefunden. <Link className="text-brand-600" to="/berichte">Zurück</Link></div>
 
   const startEdit = () => {
     setRows(vs.map((v) => ({ ...v, key: newKey() })))
@@ -39,7 +42,8 @@ export default function ReportDetail() {
 
   const remove = async () => {
     if (!confirm('Bericht mit allen Werten löschen?')) return
-    await deleteReport(report.id); await reload(); navigate('/')
+    await deleteOriginals(report.id).catch(() => undefined)
+    await deleteReport(report.id); await reload(); navigate('/berichte')
   }
 
   // group by category, catalog order; unmapped at the end
@@ -63,7 +67,7 @@ export default function ReportDetail() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <Link to="/" className="text-sm text-brand-600">← Alle Berichte</Link>
+          <Link to="/berichte" className="text-sm text-brand-600">← Alle Berichte</Link>
           <h1 className="text-2xl font-semibold">{report.title || 'Laborbericht'} · {formatDate(report.report_date)}</h1>
           <p className="text-sm text-slate-500">{[report.lab_name, report.notes].filter(Boolean).join(' · ')}</p>
         </div>
@@ -87,6 +91,10 @@ export default function ReportDetail() {
         </>
       ) : (
         <>
+          <div className="grid gap-4 lg:grid-cols-[1fr_320px]">
+            <ReportSummary reportId={report.id} />
+            <OriginalFiles reportId={report.id} />
+          </div>
           {[...groups].map(([cat, list]) => (
             <div key={cat} className="card overflow-x-auto">
               <h2 className="mb-2 font-semibold">{cat}</h2>
@@ -106,12 +114,13 @@ export default function ReportDetail() {
                     return (
                       <tr key={v.id} className="border-b border-slate-100">
                         <td className="py-1.5">
-                          {a ? <Link className="hover:text-brand-600" to={`/verlauf?c=${a.code}`}>{a.name}</Link> : v.raw_name}
+                          {a ? <Link className="hover:text-brand-600" to={`/verlauf?c=${a.code}`} title={a.description ?? undefined}>{a.name}</Link> : v.raw_name}
+                          {a?.description && <InfoTip text={a.description} />}
                           {a && a.name !== v.raw_name && <span className="ml-1 text-xs text-slate-400">({v.raw_name})</span>}
                         </td>
                         <td className="text-right font-medium">{formatResult(v).replace('.', ',')}</td>
                         <td className="pl-2 text-slate-500">{v.unit}</td>
-                        <td className="text-slate-500">{v.ref_text || [v.ref_low, v.ref_high].map((x) => fmt(x, 3)).join(' – ')}</td>
+                        <td className="text-slate-500">{v.ref_text || formatRange(v.ref_low, v.ref_high)}</td>
                         <td><StatusPill s={valueStatus(v)} /></td>
                         <td className="text-right text-slate-500">
                           {prev ? (
@@ -144,7 +153,7 @@ export default function ReportDetail() {
                         <StatusPill s={st} />
                       </div>
                       <div className="text-xs text-slate-400">
-                        Ziel: {d.refLow != null ? `≥ ${fmt(d.refLow, 2)}` : ''}{d.refLow != null && d.refHigh != null ? ' und ' : ''}{d.refHigh != null ? `≤ ${fmt(d.refHigh, 2)}` : ''}
+                        Referenz: {d.refLow != null ? `≥ ${fmt(d.refLow, 2)}` : ''}{d.refLow != null && d.refHigh != null ? ' und ' : ''}{d.refHigh != null ? `≤ ${fmt(d.refHigh, 2)}` : ''}
                       </div>
                     </Link>
                   )
@@ -156,4 +165,24 @@ export default function ReportDetail() {
       )}
     </div>
   )
+}
+
+function InfoTip({ text }: { text: string }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <span className="relative ml-1 inline-block align-middle">
+      <button type="button" aria-label="Erklärung" onClick={() => setOpen(!open)} onBlur={() => setOpen(false)}
+        className="inline-flex h-4 w-4 items-center justify-center rounded-full border border-slate-300 text-[10px] leading-none text-slate-400 hover:border-brand-500 hover:text-brand-600">i</button>
+      {open && (
+        <span className="absolute left-0 top-5 z-20 w-72 rounded-lg border border-slate-200 bg-white p-2 text-xs font-normal text-slate-600 shadow-lg">{text}</span>
+      )}
+    </span>
+  )
+}
+
+function formatRange(lo: number | null, hi: number | null): string {
+  if (lo != null && hi != null) return `${fmt(lo, 3)} – ${fmt(hi, 3)}`
+  if (hi != null) return `< ${fmt(hi, 3)}`
+  if (lo != null) return `> ${fmt(lo, 3)}`
+  return ''
 }

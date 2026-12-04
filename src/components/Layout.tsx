@@ -4,10 +4,12 @@ import { useLabData } from '../lib/data'
 import YearFilter from './YearFilter'
 
 const links = [
-  { to: '/', label: 'Berichte', end: true },
+  { to: '/', label: 'Start', end: true },
+  { to: '/berichte', label: 'Berichte' },
   { to: '/uebersicht', label: 'Übersicht' },
   { to: '/verlauf', label: 'Verläufe' },
   { to: '/zusammenhaenge', label: 'Zusammenhänge' },
+  { to: '/ereignisse', label: 'Ereignisse' },
   { to: '/profil', label: 'Profil' },
 ]
 

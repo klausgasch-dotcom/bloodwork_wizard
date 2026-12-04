@@ -9,6 +9,7 @@ import { matchAnalyte } from '../lib/catalog'
 import { parseOcrText, plausibleUnit } from '../lib/ocrParse'
 import { emptyRow, importPrevious, newKey, previousSummary, saveReport, type EditableRow, type ReportMeta } from '../lib/reports'
 import { formatDate } from './Reports'
+import { uploadOriginals } from '../lib/files'
 
 type AiMode = 'images' | 'text' | 'off'
 
@@ -30,6 +31,13 @@ export default function NewReport() {
   })
   const [saving, setSaving] = useState(false)
   const [takePrevious, setTakePrevious] = useState(true)
+  const [keepOriginals, setKeepOriginalsState] = useState(() => {
+    try { return localStorage.getItem('bw.keepOriginals') !== '0' } catch { return true }
+  })
+  const setKeepOriginals = (v: boolean) => {
+    setKeepOriginalsState(v)
+    try { localStorage.setItem('bw.keepOriginals', v ? '1' : '0') } catch { /* storage unavailable */ }
+  }
   const [dragOver, setDragOver] = useState(false)
 
   const addFiles = (list: FileList | null) => {
@@ -114,6 +122,10 @@ export default function NewReport() {
     setError(null)
     try {
       const id = await saveReport(meta, rows, byCode)
+      if (keepOriginals && files.length) {
+        try { await uploadOriginals(id, files) }
+        catch (e) { console.warn(e) /* report is saved; files can be added later on the report page */ }
+      }
       if (takePrevious) {
         const source = `Befund vom ${formatDate(meta.report_date)}${meta.lab_name ? ` (${meta.lab_name})` : ''}`
         await importPrevious(rows, meta.report_date, source, byCode)
@@ -141,8 +153,15 @@ export default function NewReport() {
             className={`flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed p-10 text-center transition ${dragOver ? 'border-brand-500 bg-brand-50' : 'border-slate-300 hover:border-brand-500'}`}
           >
             <span className="text-lg font-medium">Dateien hierher ziehen oder klicken</span>
-            <span className="mt-1 text-sm text-slate-500">PDF (digital oder gescannt), Fotos (JPG, PNG, HEIC je nach Browser). Mehrere Seiten = mehrere Dateien.</span>
+            <span className="mt-1 text-sm text-slate-500">PDF (digital oder gescannt), Fotos (JPG, PNG, HEIC je nach Browser). Mehrere Seiten = mehrere Dateien oder mehrere Fotos nacheinander.</span>
             <input type="file" className="hidden" multiple accept="application/pdf,image/*" onChange={(e) => addFiles(e.target.files)} />
+          </label>
+          <label className="btn-secondary w-full cursor-pointer sm:w-auto">
+            <svg viewBox="0 0 20 20" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
+              <path d="M3 6.5h3l1.5-2h5l1.5 2h3v9H3z" /><circle cx="10" cy="11" r="3" />
+            </svg>
+            Foto aufnehmen
+            <input type="file" className="hidden" accept="image/*" capture="environment" onChange={(e) => { addFiles(e.target.files); e.target.value = '' }} />
           </label>
           {files.length > 0 && (
             <ul className="divide-y divide-slate-100 text-sm">
@@ -163,6 +182,10 @@ export default function NewReport() {
                 <option value="off">Aus – nur Tesseract, alles bleibt im Browser</option>
               </select>
             </div>
+            <label className="flex items-center gap-2 text-sm text-slate-600">
+              <input type="checkbox" checked={keepOriginals} onChange={(e) => setKeepOriginals(e.target.checked)} />
+              Originaldateien privat speichern
+            </label>
             <div className="flex flex-1 justify-end gap-2">
               <button className="btn-secondary" onClick={manual}>Manuell erfassen</button>
               <button className="btn-primary" disabled={!files.length} onClick={run}>Einlesen</button>

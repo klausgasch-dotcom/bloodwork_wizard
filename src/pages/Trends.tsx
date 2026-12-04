@@ -5,17 +5,14 @@ import {
 } from 'recharts'
 import { useLabData } from '../lib/data'
 import SeriesPicker from '../components/SeriesPicker'
+import TrendChart, { dateTick, t } from '../components/TrendChart'
+import { categoryOf } from '../lib/events'
 import { MAX_SERIES, SERIES_COLORS } from '../lib/palette'
 import { fmt } from '../lib/units'
-import { linreg } from '../lib/stats'
-import type { SeriesDef, SeriesPoint } from '../lib/types'
-import { formatDate } from './Reports'
+import type { LabEvent, SeriesDef, SeriesPoint } from '../lib/types'
 
 type Mode = 'single' | 'ref' | 'change'
-const DAY = 86400000
 
-const t = (d: string) => new Date(d + 'T00:00:00').getTime()
-const dateTick = (v: number) => new Date(v).toLocaleDateString('de-DE', { month: '2-digit', year: '2-digit' })
 
 /** Position relative to the reference range: 0 % = lower limit, 100 % = upper limit. */
 function refPercent(p: SeriesPoint): number | null {
@@ -26,7 +23,7 @@ function refPercent(p: SeriesPoint): number | null {
 }
 
 export default function Trends() {
-  const { seriesDefs, series } = useLabData()
+  const { seriesDefs, series, events, targets, reload } = useLabData()
   const [params, setParams] = useSearchParams()
   const [mode, setMode] = useState<Mode>('single')
   const selected = (params.get('c') ?? '').split(',').filter((c) => series.has(c))
@@ -59,95 +56,17 @@ export default function Trends() {
 
         {!defs.length && <div className="card text-slate-500">Wählen Sie links einen oder mehrere Parameter aus.</div>}
 
-        {mode === 'single' && defs.map((d) => <SingleChart key={d.code} def={d} points={pts(d.code)} />)}
+        {mode === 'single' && defs.map((d) => (
+          <TrendChart key={d.code} def={d} points={pts(d.code)} events={events} target={targets.get(d.code)} editable onTargetSaved={reload} />
+        ))}
 
-        {mode !== 'single' && defs.length > 0 && <CombinedChart defs={defs} pts={pts} mode={mode} />}
+        {mode !== 'single' && defs.length > 0 && <CombinedChart defs={defs} pts={pts} mode={mode} events={events} />}
       </section>
     </div>
   )
 }
 
-function SingleChart({ def, points }: { def: SeriesDef; points: SeriesPoint[] }) {
-  const data = points.map((p) => ({ ...p, t: t(p.date) }))
-  const last = points[points.length - 1]
-  const lo = last?.refLow ?? null, hi = last?.refHigh ?? null
-  const vals = points.map((p) => p.value)
-  const reg = points.length >= 3 ? linreg(data.map((p) => p.t / (365.25 * DAY)), vals) : null
-  const trendPerYear = reg && last ? (reg.b / Math.abs(vals.reduce((a, b) => a + b, 0) / vals.length || 1)) * 100 : null
-  const { domain, ticks } = niceScale(Math.min(...vals, lo ?? Infinity), Math.max(...vals, hi ?? -Infinity))
-
-  return (
-    <div className="card">
-      <div className="mb-2 flex flex-wrap items-baseline gap-x-4 gap-y-1">
-        <h2 className="font-semibold">{def.name}</h2>
-        <span className="text-sm text-slate-400">{def.unit}</span>
-        {last && <span className="text-sm">Zuletzt: <b>{fmt(last.value, def.decimals)}</b> ({formatDate(last.date)})</span>}
-        {points.length > 1 && <span className="text-sm text-slate-500">Min {fmt(Math.min(...vals), def.decimals)} · Max {fmt(Math.max(...vals), def.decimals)}</span>}
-        {trendPerYear != null && Number.isFinite(trendPerYear) && (
-          <span className="text-sm text-slate-500">Trend {trendPerYear > 0 ? '+' : ''}{fmt(trendPerYear, 1)} %/Jahr</span>
-        )}
-      </div>
-      {def.description && <p className="mb-2 text-xs text-slate-500">{def.description}</p>}
-      {points.length === 0 ? <p className="text-sm text-slate-400">Keine Werte im Zeitraum.</p> : (
-        <div className="h-64">
-          <ResponsiveContainer width="100%" height="100%">
-            <LineChart data={data} margin={{ top: 8, right: 16, bottom: 0, left: 0 }}>
-              <CartesianGrid stroke="#eef0f3" vertical={false} />
-              <XAxis dataKey="t" type="number" scale="time" domain={['dataMin - 1296000000', 'dataMax + 1296000000']} tickFormatter={dateTick} tick={{ fontSize: 12, fill: '#64748b' }} stroke="#cbd5e1" />
-              <YAxis domain={domain} ticks={ticks} tick={{ fontSize: 12, fill: '#64748b' }} stroke="#cbd5e1" width={56}
-                tickFormatter={(v: number) => fmt(v, 3)} />
-              {(lo != null || hi != null) && (
-                <ReferenceArea y1={lo ?? domain[0]} y2={hi ?? domain[1]} fill="#10b981" fillOpacity={0.09} stroke="none" ifOverflow="hidden" />
-              )}
-              {lo != null && <ReferenceLine y={lo} stroke="#10b981" strokeDasharray="4 4" strokeOpacity={0.6} />}
-              {hi != null && <ReferenceLine y={hi} stroke="#10b981" strokeDasharray="4 4" strokeOpacity={0.6} />}
-              <Tooltip content={<PointTooltip def={def} />} />
-              <Line dataKey="value" stroke={SERIES_COLORS[0]} strokeWidth={2} isAnimationActive={false}
-                dot={(props) => {
-                  const p = props.payload as SeriesPoint
-                  const out = (p.refLow != null && p.value < p.refLow) || (p.refHigh != null && p.value > p.refHigh)
-                  return <circle key={props.index} cx={props.cx} cy={props.cy} r={out ? 5 : 4} fill={out ? '#dc2626' : SERIES_COLORS[0]} stroke="#fff" strokeWidth={2} />
-                }}
-                activeDot={{ r: 6, stroke: '#fff', strokeWidth: 2 }} />
-            </LineChart>
-          </ResponsiveContainer>
-        </div>
-      )}
-    </div>
-  )
-}
-
-/** Round axis bounds to "nice" steps (1, 2, 2.5, 5 × 10^n) with ~5 ticks; never below 0 for positive data. */
-function niceScale(min: number, max: number): { domain: [number, number]; ticks: number[] } {
-  if (!Number.isFinite(min) || !Number.isFinite(max)) return { domain: [0, 1], ticks: [0, 1] }
-  if (min === max) { const d = Math.abs(min) * 0.1 || 1; min -= d; max += d }
-  const span = (max - min) * 1.15
-  const raw = span / 5
-  const mag = 10 ** Math.floor(Math.log10(raw))
-  const step = [1, 2, 2.5, 5, 10].map((m) => m * mag).find((s) => s >= raw)!
-  let lo = Math.floor((min - (max - min) * 0.05) / step) * step
-  if (min >= 0 && lo < 0) lo = 0
-  const hi = Math.ceil((max + (max - min) * 0.05) / step) * step
-  const ticks: number[] = []
-  for (let v = lo; v <= hi + step / 2; v += step) ticks.push(Math.round(v / step) * step)
-  return { domain: [lo, hi], ticks: ticks.map((v) => Number(v.toPrecision(10))) }
-}
-
-function PointTooltip({ active, payload, def }: { active?: boolean; payload?: { payload: SeriesPoint }[]; def: SeriesDef }) {
-  if (!active || !payload?.length) return null
-  const p = payload[0].payload
-  return (
-    <div className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm shadow">
-      <div className="text-xs text-slate-500">{formatDate(p.date)}</div>
-      <div className="font-semibold">{p.comparator ?? ''}{fmt(p.value, def.decimals + 1)} {def.unit}</div>
-      {(p.refLow != null || p.refHigh != null) && (
-        <div className="text-xs text-slate-500">Referenz: {fmt(p.refLow, 3)} – {fmt(p.refHigh, 3)}</div>
-      )}
-    </div>
-  )
-}
-
-function CombinedChart({ defs, pts, mode }: { defs: SeriesDef[]; pts: (c: string) => SeriesPoint[]; mode: 'ref' | 'change' }) {
+function CombinedChart({ defs, pts, mode, events }: { defs: SeriesDef[]; pts: (c: string) => SeriesPoint[]; mode: 'ref' | 'change'; events: LabEvent[] }) {
   // one row per report date, one column per series
   const rows = new Map<number, Record<string, number>>()
   const skipped: string[] = []
@@ -177,12 +96,16 @@ function CombinedChart({ defs, pts, mode }: { defs: SeriesDef[]; pts: (c: string
       {skipped.length > 0 && <p className="mb-2 text-xs text-amber-700">Ohne Referenzbereich, nicht darstellbar: {skipped.join(', ')}</p>}
       <div className="h-96">
         <ResponsiveContainer width="100%" height="100%">
-          <LineChart data={data} margin={{ top: 8, right: 16, bottom: 0, left: 0 }}>
+          <LineChart data={data} margin={{ top: 18, right: 16, bottom: 0, left: 0 }}>
             <CartesianGrid stroke="#eef0f3" vertical={false} />
             <XAxis dataKey="t" type="number" scale="time" domain={['dataMin - 1296000000', 'dataMax + 1296000000']} tickFormatter={dateTick} tick={{ fontSize: 12, fill: '#64748b' }} stroke="#cbd5e1" />
             <YAxis tick={{ fontSize: 12, fill: '#64748b' }} stroke="#cbd5e1" width={56} tickFormatter={(v: number) => `${fmt(v, 0)} %`} />
             {mode === 'ref' && <ReferenceArea y1={0} y2={100} fill="#10b981" fillOpacity={0.09} stroke="none" />}
             {mode === 'change' && <ReferenceLine y={0} stroke="#94a3b8" />}
+            {data.length > 0 && events.filter((e) => t(e.event_date) >= data[0].t - 1296000000 && t(e.event_date) <= data[data.length - 1].t + 1296000000).map((e) => (
+              <ReferenceLine key={e.id} x={t(e.event_date)} stroke={categoryOf(e.category).color} strokeWidth={1.5}
+                label={{ value: e.title.length > 22 ? e.title.slice(0, 21) + '…' : e.title, position: 'insideTopLeft', fontSize: 11, fill: '#334155', offset: 4 }} />
+            ))}
             <Tooltip
               labelFormatter={(v) => new Date(Number(v)).toLocaleDateString('de-DE')}
               formatter={(v, name) => [`${fmt(Number(v), 0)} %`, defs.find((d) => d.code === name)?.name ?? String(name)]}

@@ -14,7 +14,16 @@ Web-App zum Einlesen von Laborberichten (z. B. großes Blutbild). Sie stellt die
 - **Verläufe**: Einzeldiagramme mit Referenzband und Trend pro Jahr. Mehrere Werte lassen sich gemeinsam als Lage im Referenzbereich oder als Änderung zum Ausgangswert darstellen.
 - **Abgeleitete Kennzahlen**: NLR, PLR, SII, Mentzer-Index, De-Ritis-Quotient, LDL/HDL, Chol/HDL, Non-HDL, TG/HDL, HOMA-IR, Transferrinsättigung, albuminkorrigiertes Calcium, eGFR (CKD-EPI 2021).
 - **Zusammenhänge**: Korrelationsmatrix (Pearson) mit Streudiagramm und Regressionsgerade.
-- **Mehrere Nutzer** mit Login (Supabase Auth). Row Level Security trennt die Daten der Nutzer.
+- **Startseite „Auf einen Blick“**: deutliche Veränderungen, dauerhaft auffällige Werte, Trends Richtung Grenze, Zielstatus.
+- **Ereignisse** (Medikamente, Nahrungsergänzung, Infekte …) als Markierungen in den Verlaufskurven.
+- **Persönliche Zielwerte** zusätzlich zum Laborreferenzbereich.
+- **Erklärungen** zu allen Katalog-Parametern.
+- **KI-Zusammenfassung** pro Bericht (Claude Opus 5.5, Edge Function `summarize-report`) mit Fragen für das Arztgespräch.
+- **Arzt-Export** als druckoptimierte Seite (PDF über den Browser) und CSV.
+- **Vorwerte** aus den „Vorwert vom“-Spalten werden als historische Messpunkte übernommen.
+- **Originaldateien** optional privat in Supabase Storage (`report-files`).
+- **Jahresfilter** (Mehrfachauswahl) für alle Auswertungen.
+- **Mehrere Nutzer** mit Login (Supabase Auth). Row Level Security trennt die Daten der Nutzer. Da die Logins mit anderen Apps im selben Supabase-Projekt geteilt werden, braucht es zusätzlich eine **Freischaltung** (`bw_members`); Anfragen gibt ein Admin im Profil frei.
 
 ## Stack
 
@@ -41,6 +50,7 @@ Secrets der Edge Function (Supabase Dashboard → Edge Functions → Secrets):
 |---|---|
 | `ANTHROPIC_API_KEY` | API-Key für Claude Haiku (erforderlich) |
 | `EXTRACTION_DAILY_LIMIT` | optional, KI-Auswertungen pro Nutzer und 24 h (Standard 60) |
+| `SUMMARY_DAILY_LIMIT` | optional, KI-Zusammenfassungen pro Nutzer und 24 h (Standard 30) |
 
 ## Datenbank
 
@@ -50,7 +60,9 @@ Die Migrationen liegen in `supabase/migrations/`:
 - `analytes`: globaler Parameterkatalog, nur lesbar
 - `user_analyte_aliases`: gelernte Zuordnungen
 - `lab_reports`, `lab_values`: Berichte und Einzelwerte (Original- und kanonische Einheit)
-- `extraction_log`: Protokoll der KI-Nutzung für das Rate-Limit
+- `extraction_log`: Protokoll der KI-Nutzung für das Rate-Limit (`kind`: extract / summary)
+- `lab_events`, `user_targets`, `report_summaries`: Ereignisse, Zielwerte, KI-Zusammenfassungen
+- `bw_members`, `bw_access_requests`: Freischaltung für diese App
 
 ## Hinweis
 

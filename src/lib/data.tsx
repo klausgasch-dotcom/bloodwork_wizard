@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { supabase } from './supabase'
 import { defaultRange, loadAliases, loadCatalog, type Alias } from './catalog'
 import { DERIVED, type ReportValues } from './derived'
-import type { Analyte, LabReport, LabValue, Profile, SeriesDef, SeriesPoint } from './types'
+import type { Analyte, LabEvent, LabReport, LabValue, Profile, SeriesDef, SeriesPoint, UserTarget } from './types'
 import { factorFor, toCanonical } from './units'
 
 export interface LabData {
@@ -22,6 +22,10 @@ export interface LabData {
   /** selected report years; empty = all */
   years: number[]
   setYears: (years: number[]) => void
+  events: LabEvent[]
+  /** personal targets by code */
+  targets: Map<string, UserTarget>
+  membership: { isMember: boolean; isAdmin: boolean; requested: boolean }
   /** time series per code (catalog + derived), sorted by date */
   series: Map<string, SeriesPoint[]>
   /** all series that have at least one point */
@@ -51,17 +55,37 @@ export function LabDataProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<{
     loading: boolean; error: string | null; catalog: Analyte[]; aliases: Alias[]; profile: Profile | null
     reports: LabReport[]; values: (LabValue & { report_id: string })[]
+    events: LabEvent[]; targets: Map<string, UserTarget>
+    membership: { isMember: boolean; isAdmin: boolean; requested: boolean }
   }>({
     loading: true, error: null, catalog: [], aliases: [], profile: null, reports: [], values: [],
+    events: [], targets: new Map(), membership: { isMember: false, isAdmin: false, requested: false },
   })
 
   const reload = useCallback(async () => {
     try {
       const { data: auth } = await supabase.auth.getUser()
+      const uid = auth.user?.id ?? ''
+      const [{ data: member }, { data: request }] = await Promise.all([
+        supabase.from('bw_members').select('role').eq('user_id', uid).maybeSingle(),
+        supabase.from('bw_access_requests').select('user_id').eq('user_id', uid).maybeSingle(),
+      ])
+      const membership = { isMember: !!member, isAdmin: member?.role === 'admin', requested: !!request }
+      if (!member) {
+        setState((s) => ({ ...s, loading: false, error: null, membership }))
+        return
+      }
+      const [eventsRes, targetsRes] = await Promise.all([
+        supabase.from('lab_events').select('id,event_date,end_date,title,category,notes').order('event_date'),
+        supabase.from('user_targets').select('code,target_low,target_high,note'),
+      ])
+      const targets = new Map<string, UserTarget>(
+        (targetsRes.data ?? []).map((t) => [t.code, { ...t, target_low: numOrNull(t.target_low), target_high: numOrNull(t.target_high) }]),
+      )
       const [catalog, aliases, profileRes, reportsRes, valuesRes] = await Promise.all([
         loadCatalog(),
         loadAliases(),
-        supabase.from('profiles').select('id,display_name,sex,birth_date').eq('id', auth.user?.id ?? '').maybeSingle(),
+        supabase.from('profiles').select('id,display_name,sex,birth_date').eq('id', uid).maybeSingle(),
         supabase.from('lab_reports').select('*').order('report_date', { ascending: true }),
         supabase.from('lab_values').select('*').order('sort_order').limit(20000),
       ])
@@ -78,6 +102,7 @@ export function LabDataProvider({ children }: { children: ReactNode }) {
         loading: false, error: null, catalog, aliases,
         profile: (profileRes.data as Profile) ?? null,
         reports: reportsRes.data ?? [], values,
+        events: (eventsRes.data ?? []) as LabEvent[], targets, membership,
       })
     } catch (e) {
       setState((s) => ({ ...s, loading: false, error: e instanceof Error ? e.message : String(e) }))
@@ -179,7 +204,7 @@ function buildSeries(catalog: Analyte[], profile: Profile | null, reports: LabRe
   const seriesDefs: SeriesDef[] = []
   for (const a of catalog) {
     if (series.has(a.code)) {
-      seriesDefs.push({ code: a.code, name: a.name, unit: a.unit, category: a.category, decimals: a.decimals, derived: false })
+      seriesDefs.push({ code: a.code, name: a.name, unit: a.unit, category: a.category, decimals: a.decimals, derived: false, description: a.description ?? undefined })
     }
   }
   for (const d of DERIVED) {

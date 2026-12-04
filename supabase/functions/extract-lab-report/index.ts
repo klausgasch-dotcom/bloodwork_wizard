@@ -64,11 +64,14 @@ Deno.serve(async (req) => {
   });
   const { data: userData, error: userError } = await supabase.auth.getUser();
   if (userError || !userData.user) return json({ error: "Nicht angemeldet" }, 401);
+  const { data: isMember } = await supabase.rpc("bw_is_member");
+  if (!isMember) return json({ error: "Kein Zugang zu Bloodwork Wizard" }, 403);
 
   const since = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
   const { count } = await supabase
     .from("extraction_log")
     .select("id", { count: "exact", head: true })
+    .eq("kind", "extract")
     .gte("created_at", since);
   if ((count ?? 0) >= DAILY_LIMIT) {
     return json({ error: `Tageslimit von ${DAILY_LIMIT} KI-Auswertungen erreicht.` }, 429);

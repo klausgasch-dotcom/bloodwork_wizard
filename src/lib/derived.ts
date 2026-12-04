@@ -108,8 +108,8 @@ export const DERIVED: DerivedMetric[] = [
   },
   {
     code: 'D_EGFR', name: 'eGFR CKD-EPI 2021 (berechnet)', unit: 'ml/min/1.73m²', category: 'Abgeleitet: Niere', decimals: 0,
-    refLow: 90, refHigh: null,
-    description: 'Aus Kreatinin, Alter und Geschlecht (Profil) berechnet.',
+    refLow: 60, refHigh: null,
+    description: 'Aus Kreatinin, Alter und Geschlecht (Profil) berechnet. Ab 90 normal, 60–89 leicht vermindert (allein meist ohne Bedeutung, mit dem Alter üblich), unter 60 eingeschränkt.',
     compute: (v, { profile, date }) => {
       if (v.KREA == null || !profile?.sex) return null
       const age = ageAt(profile.birth_date, date)

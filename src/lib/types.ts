@@ -13,6 +13,25 @@ export interface Analyte {
   ref_high_f: number | null
   decimals: number
   sort_order: number
+  description: string | null
+}
+
+export type EventCategory = 'medikament' | 'ergaenzung' | 'erkrankung' | 'lebensstil' | 'sonstiges'
+
+export interface LabEvent {
+  id: string
+  event_date: string
+  end_date: string | null
+  title: string
+  category: EventCategory
+  notes: string | null
+}
+
+export interface UserTarget {
+  code: string
+  target_low: number | null
+  target_high: number | null
+  note: string | null
 }
 
 export interface Profile {
